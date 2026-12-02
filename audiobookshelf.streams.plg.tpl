@@ -64,7 +64,7 @@ echo ""
 <![CDATA[
 rm -rf /usr/local/emhttp/plugins/audiobookshelf.streams
 rm -rf /boot/config/plugins/audiobookshelf.streams
-rm -f /tmp/audiobookshelf.streams.users.json
+rm -rf /tmp/audiobookshelf.streams
 ]]>
 </INLINE>
 </FILE>
