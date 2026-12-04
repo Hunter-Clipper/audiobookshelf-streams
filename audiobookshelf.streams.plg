@@ -3,7 +3,7 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "audiobookshelf.streams">
 <!ENTITY author    "Hunter Clipper">
-<!ENTITY version   "2026.12.04">
+<!ENTITY version   "2026.12.04a">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/Hunter-Clipper/audiobookshelf-streams/main/audiobookshelf.streams.plg">
 ]>
 
@@ -11,7 +11,7 @@
 
 <CHANGES>
 <![CDATA[
-###2026.12.04
+###2026.12.04a
 - Hardening from the Community Applications review: the user-name cache
   now lives in a root-only directory (no more fixed, predictable file in
   /tmp that a symlink could redirect); the cover proxy only passes through
@@ -844,7 +844,7 @@ rm -f /tmp/audiobookshelf.streams.users.json
 echo ""
 echo "-----------------------------------------------------------"
 echo " audiobookshelf.streams has been installed."
-echo " Version: 2026.12.04"
+echo " Version: 2026.12.04a"
 echo ""
 echo " Add your server URL and admin API token under"
 echo " Settings > Utilities > Audiobookshelf Streams."
