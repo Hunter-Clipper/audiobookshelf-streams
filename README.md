@@ -63,6 +63,11 @@ Edit files under `source/`, bump `<!ENTITY version>` in the template, add a chan
 
 Commit the regenerated `.plg` with the change. CI runs `verify.sh` on every push and PR.
 
+## Support
+
+- Unraid forum thread: https://forums.unraid.net/topic/201341-audiobookshelf-streams-see-who-is-listening-from-the-unraid-dashboard/
+- Bugs and feature requests: [GitHub Issues](https://github.com/Hunter-Clipper/audiobookshelf-streams/issues)
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

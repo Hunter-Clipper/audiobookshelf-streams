@@ -3,14 +3,18 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "audiobookshelf.streams">
 <!ENTITY author    "Hunter Clipper">
-<!ENTITY version   "2026.12.04a">
+<!ENTITY version   "2026.12.04b">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/Hunter-Clipper/audiobookshelf-streams/main/audiobookshelf.streams.plg">
 ]>
 
-<PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" support="https://github.com/Hunter-Clipper/audiobookshelf-streams/issues" icon="headphones" min="6.12.0">
+<PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" support="https://forums.unraid.net/topic/201341-audiobookshelf-streams-see-who-is-listening-from-the-unraid-dashboard/" icon="headphones" min="6.12.0">
 
 <CHANGES>
 <![CDATA[
+###2026.12.04b
+- The Support Thread link on the Plugins page now points to the Unraid
+  forum support thread.
+
 ###2026.12.04a
 - Hardening from the Community Applications review: the user-name cache
   now lives in a root-only directory (no more fixed, predictable file in
@@ -844,7 +848,7 @@ rm -f /tmp/audiobookshelf.streams.users.json
 echo ""
 echo "-----------------------------------------------------------"
 echo " audiobookshelf.streams has been installed."
-echo " Version: 2026.12.04a"
+echo " Version: 2026.12.04b"
 echo ""
 echo " Add your server URL and admin API token under"
 echo " Settings > Utilities > Audiobookshelf Streams."
