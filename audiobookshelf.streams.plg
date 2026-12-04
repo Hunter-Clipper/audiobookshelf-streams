@@ -18,6 +18,12 @@
   raster images (no SVG) with nosniff; and the saved API token is no longer
   sent to a different server URL - changing the URL requires entering the
   token again, both when testing and when saving.
+- Fixed updates not replacing the plugin's files. Unraid's installer only
+  overwrites an existing file when it finds a <SHA256> child element for it;
+  this plugin emitted the hash as an attribute, which the installer ignores,
+  so an update changed the version number but kept the old files. Verified by
+  running Unraid's own installer script: upgrading now replaces every file.
+- Removes the old world-writable user-name cache file left in /tmp.
 
 ###2026.11.19c
 - Removed the stop-session button. It called an Audiobookshelf endpoint
@@ -47,7 +53,7 @@ Audiobookshelf Streams - see who is listening on Audiobookshelf from the
 Unraid Dashboard.
 -->
 
-<FILE Name="/usr/local/emhttp/plugins/audiobookshelf.streams/AudiobookshelfStreams.page" Mode="0644" SHA256="fbdfb9c616ad7fba07f14949670de1efff3afe52fd89ece3b5857efb11310633">
+<FILE Name="/usr/local/emhttp/plugins/audiobookshelf.streams/AudiobookshelfStreams.page" Mode="0644">
 <INLINE>
 <![CDATA[
 Menu="Utilities"
@@ -186,9 +192,10 @@ $abss_csrf = function_exists('abss_csrf_token') ? abss_csrf_token() : '';
 </script>
 ]]>
 </INLINE>
+<SHA256>fbdfb9c616ad7fba07f14949670de1efff3afe52fd89ece3b5857efb11310633</SHA256>
 </FILE>
 
-<FILE Name="/usr/local/emhttp/plugins/audiobookshelf.streams/AudiobookshelfStreamsDashboard.page" Mode="0644" SHA256="4c3a9d13f1b1a65852fcd45449ba348d9edc4d085c85543b1432519f2728bdc5">
+<FILE Name="/usr/local/emhttp/plugins/audiobookshelf.streams/AudiobookshelfStreamsDashboard.page" Mode="0644">
 <INLINE>
 <![CDATA[
 Menu="Dashboard:61"
@@ -363,9 +370,10 @@ EOT;
 </script>
 ]]>
 </INLINE>
+<SHA256>4c3a9d13f1b1a65852fcd45449ba348d9edc4d085c85543b1432519f2728bdc5</SHA256>
 </FILE>
 
-<FILE Name="/usr/local/emhttp/plugins/audiobookshelf.streams/README.md" Mode="0644" SHA256="2db1c570b64ad1926e23c39477cbf591c7d7c672d50373bc2661d3b24ac7245a">
+<FILE Name="/usr/local/emhttp/plugins/audiobookshelf.streams/README.md" Mode="0644">
 <INLINE>
 <![CDATA[
 **Audiobookshelf Streams**
@@ -373,9 +381,10 @@ EOT;
 See who is listening on your Audiobookshelf server, right from the Unraid Dashboard. Shows each user as *Listening*, *Paused* or *Connected*, with the book cover, title and author, a progress bar and the device in use. Includes auto-refresh. Configure the server URL and an admin API token under Settings &rarr; Utilities &rarr; Audiobookshelf Streams.
 ]]>
 </INLINE>
+<SHA256>2db1c570b64ad1926e23c39477cbf591c7d7c672d50373bc2661d3b24ac7245a</SHA256>
 </FILE>
 
-<FILE Name="/usr/local/emhttp/plugins/audiobookshelf.streams/include/common.php" Mode="0644" SHA256="8b832b5e172e2c06c2efba1228d7ed11371ef9658f134426e2ebfd3eca142ab1">
+<FILE Name="/usr/local/emhttp/plugins/audiobookshelf.streams/include/common.php" Mode="0644">
 <INLINE>
 <![CDATA[
 <?php
@@ -641,9 +650,10 @@ function abss_build_status() {
 }
 ]]>
 </INLINE>
+<SHA256>8b832b5e172e2c06c2efba1228d7ed11371ef9658f134426e2ebfd3eca142ab1</SHA256>
 </FILE>
 
-<FILE Name="/usr/local/emhttp/plugins/audiobookshelf.streams/include/csrf.php" Mode="0644" SHA256="d23e4a50e2e0119153944c5f05bdc97963d3675d252d56cd669ec3fa5f6f83e3">
+<FILE Name="/usr/local/emhttp/plugins/audiobookshelf.streams/include/csrf.php" Mode="0644">
 <INLINE>
 <![CDATA[
 <?php
@@ -669,9 +679,10 @@ function abss_csrf_token() {
 }
 ]]>
 </INLINE>
+<SHA256>d23e4a50e2e0119153944c5f05bdc97963d3675d252d56cd669ec3fa5f6f83e3</SHA256>
 </FILE>
 
-<FILE Name="/usr/local/emhttp/plugins/audiobookshelf.streams/include/exec.php" Mode="0644" SHA256="f2638f5f3bb6ed70cdde25b310fb3d8378fdcce590ff41b54ee24a89ad25da6f">
+<FILE Name="/usr/local/emhttp/plugins/audiobookshelf.streams/include/exec.php" Mode="0644">
 <INLINE>
 <![CDATA[
 <?php
@@ -820,6 +831,7 @@ switch ($action) {
 }
 ]]>
 </INLINE>
+<SHA256>f2638f5f3bb6ed70cdde25b310fb3d8378fdcce590ff41b54ee24a89ad25da6f</SHA256>
 </FILE>
 
 
@@ -828,6 +840,7 @@ switch ($action) {
 <FILE Run="/bin/bash">
 <INLINE>
 <![CDATA[
+rm -f /tmp/audiobookshelf.streams.users.json
 echo ""
 echo "-----------------------------------------------------------"
 echo " audiobookshelf.streams has been installed."

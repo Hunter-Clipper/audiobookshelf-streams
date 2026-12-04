@@ -18,6 +18,12 @@
   raster images (no SVG) with nosniff; and the saved API token is no longer
   sent to a different server URL - changing the URL requires entering the
   token again, both when testing and when saving.
+- Fixed updates not replacing the plugin's files. Unraid's installer only
+  overwrites an existing file when it finds a <SHA256> child element for it;
+  this plugin emitted the hash as an attribute, which the installer ignores,
+  so an update changed the version number but kept the old files. Verified by
+  running Unraid's own installer script: upgrading now replaces every file.
+- Removes the old world-writable user-name cache file left in /tmp.
 
 ###2026.11.19c
 - Removed the stop-session button. It called an Audiobookshelf endpoint
@@ -53,6 +59,7 @@ Unraid Dashboard.
 <FILE Run="/bin/bash">
 <INLINE>
 <![CDATA[
+rm -f /tmp/audiobookshelf.streams.users.json
 echo ""
 echo "-----------------------------------------------------------"
 echo " audiobookshelf.streams has been installed."

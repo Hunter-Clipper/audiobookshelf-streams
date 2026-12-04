@@ -21,21 +21,24 @@ while IFS= read -r -d '' f; do
   case "$f" in
     */scripts/*.sh) mode="0755" ;;
   esac
-  # Unraid's installer only overwrites an existing target file if the SHA256
-  # we give it doesn't match what's already on disk (scripts/plugin: "If file
-  # already exists, do not overwrite" unless a hash mismatch triggers an
-  # unlink first). Without this, every "Update" after the first install is a
-  # silent no-op for these files. The hash must match what Unraid actually
+  # Unraid's installer (scripts/plugin) only replaces an existing target file
+  # if it finds a hash for it and the hash doesn't match what's on disk;
+  # otherwise it logs "skipping: ... already exists" and keeps the OLD file,
+  # so every "Update" would silently leave stale files behind. The hash MUST
+  # be a child element - <SHA256>...</SHA256> inside <FILE> - because the
+  # installer reads it as $file->SHA256 (a child element in SimpleXML). A
+  # SHA256="..." *attribute* is ignored. The hash must match what Unraid
   # writes: trim($file->INLINE) . PHP_EOL - i.e. the file content with a
-  # single trailing newline, which is exactly what `cat` + a literal "\n"
-  # here reproduces (command substitution already strips trailing newlines).
+  # single trailing newline, which `cat` + a literal "\n" reproduces (command
+  # substitution already strips trailing newlines).
   sha256=$(printf '%s\n' "$(cat "$f")" | sha256sum | cut -d' ' -f1)
-  files_block+="<FILE Name=\"$rel\" Mode=\"$mode\" SHA256=\"$sha256\">
+  files_block+="<FILE Name=\"$rel\" Mode=\"$mode\">
 <INLINE>
 <![CDATA[
 $(cat "$f")
 ]]>
 </INLINE>
+<SHA256>$sha256</SHA256>
 </FILE>
 
 "

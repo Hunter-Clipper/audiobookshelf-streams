@@ -57,7 +57,8 @@ $bad = 0;
 foreach ($xml->FILE as $file) {
   $name = (string)$file->attributes()->Name;
   if (!$name) continue; // install/remove script blocks have no Name - not subject to the skip-if-exists rule
-  $sha256 = (string)$file->attributes()->SHA256;
+  $sha256 = (string)$file->SHA256; // child element - what Unraid reads as $file->SHA256
+  if ((string)$file->attributes()->SHA256 !== "") { fwrite(STDERR, "SHA256 is an attribute on $name - Unraid ignores it, it must be a <SHA256> child element\n"); $bad = 1; }
   if ($sha256 === "") { fwrite(STDERR, "missing SHA256: $name\n"); $bad = 1; continue; }
   $expected = hash("sha256", trim((string)$file->INLINE) . PHP_EOL);
   if ($expected !== $sha256) { fwrite(STDERR, "SHA256 mismatch: $name\n"); $bad = 1; }
