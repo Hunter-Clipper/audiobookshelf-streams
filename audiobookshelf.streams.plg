@@ -3,7 +3,7 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "audiobookshelf.streams">
 <!ENTITY author    "Hunter Clipper">
-<!ENTITY version   "2026.11.19c">
+<!ENTITY version   "2026.12.04">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/Hunter-Clipper/audiobookshelf-streams/main/audiobookshelf.streams.plg">
 ]>
 
@@ -11,6 +11,14 @@
 
 <CHANGES>
 <![CDATA[
+###2026.12.04
+- Hardening from the Community Applications review: the user-name cache
+  now lives in a root-only directory (no more fixed, predictable file in
+  /tmp that a symlink could redirect); the cover proxy only passes through
+  raster images (no SVG) with nosniff; and the saved API token is no longer
+  sent to a different server URL - changing the URL requires entering the
+  token again, both when testing and when saving.
+
 ###2026.11.19c
 - Removed the stop-session button. It called an Audiobookshelf endpoint
   that closes the session on the server but cannot stop the player, and
@@ -367,7 +375,7 @@ See who is listening on your Audiobookshelf server, right from the Unraid Dashbo
 </INLINE>
 </FILE>
 
-<FILE Name="/usr/local/emhttp/plugins/audiobookshelf.streams/include/common.php" Mode="0644" SHA256="33f2aab0681da032bef4cd077f603aafe8bf6bcbde782498c14947df560695bf">
+<FILE Name="/usr/local/emhttp/plugins/audiobookshelf.streams/include/common.php" Mode="0644" SHA256="8b832b5e172e2c06c2efba1228d7ed11371ef9658f134426e2ebfd3eca142ab1">
 <INLINE>
 <![CDATA[
 <?php
@@ -382,7 +390,8 @@ const ABSS_PLUGIN   = 'audiobookshelf.streams';
 const ABSS_CFG_DIR  = '/boot/config/plugins/audiobookshelf.streams';
 const ABSS_CFG      = ABSS_CFG_DIR . '/settings.cfg';
 const ABSS_TOKEN    = ABSS_CFG_DIR . '/token';
-const ABSS_USERS_CACHE = '/tmp/audiobookshelf.streams.users.json';
+const ABSS_CACHE_DIR = '/tmp/audiobookshelf.streams';
+const ABSS_USERS_CACHE = ABSS_CACHE_DIR . '/users.json';
 
 function abss_log($message) {
     openlog(ABSS_PLUGIN, LOG_PID, LOG_USER);
@@ -428,6 +437,12 @@ function abss_validate_url($url) {
 
 function abss_normalize_url($url) {
     return rtrim(trim($url), '/');
+}
+
+// True if $url differs from the saved server URL while a token is saved for it.
+function abss_url_changed($url) {
+    $saved = abss_normalize_url(abss_settings()['ABS_URL']);
+    return $saved !== '' && abss_token() !== '' && strcasecmp($saved, abss_normalize_url($url)) !== 0;
 }
 
 function abss_save_settings(array $s) {
@@ -507,12 +522,24 @@ function abss_http_error_message($code) {
     return 'Audiobookshelf returned HTTP ' . $code . '.';
 }
 
+/* The cache lives in a directory of its own. Creates it if missing, and
+ * returns true only if it is a real directory (not a symlink) owned by root
+ * that no other user can write to.
+ */
+function abss_cache_dir_ok() {
+    if (!file_exists(ABSS_CACHE_DIR) && !is_link(ABSS_CACHE_DIR)) @mkdir(ABSS_CACHE_DIR, 0700);
+    clearstatcache();
+    $st = @lstat(ABSS_CACHE_DIR);
+    return $st !== false && ($st['mode'] & 0170000) === 0040000 && $st['uid'] === 0 && ($st['mode'] & 0077) === 0;
+}
+
 /* userId => username map. /api/users is admin-only and not needed on every
  * poll, so it is cached briefly. Only consulted for a session whose user is
  * not in the online list (e.g. a backgrounded mobile app still syncing).
  */
 function abss_username_map($force = false) {
-    if (!$force && is_readable(ABSS_USERS_CACHE) && (time() - filemtime(ABSS_USERS_CACHE)) < 300) {
+    $cacheOk = abss_cache_dir_ok();
+    if (!$force && $cacheOk && is_readable(ABSS_USERS_CACHE) && (time() - filemtime(ABSS_USERS_CACHE)) < 300) {
         $c = json_decode((string)@file_get_contents(ABSS_USERS_CACHE), true);
         if (is_array($c)) return $c;
     }
@@ -523,7 +550,14 @@ function abss_username_map($force = false) {
         foreach (($j['users'] ?? []) as $u) {
             if (isset($u['id'], $u['username'])) $map[$u['id']] = $u['username'];
         }
-        @file_put_contents(ABSS_USERS_CACHE, json_encode($map), LOCK_EX);
+        // Write a new file and rename it into place, so an existing entry
+        // (or a symlink) at the cache path is replaced, never followed.
+        if ($cacheOk) {
+            $tmp = @tempnam(ABSS_CACHE_DIR, 'users.');
+            if ($tmp !== false) {
+                if (dirname($tmp) !== ABSS_CACHE_DIR || @file_put_contents($tmp, json_encode($map)) === false || !@rename($tmp, ABSS_USERS_CACHE)) @unlink($tmp);
+            }
+        }
     }
     return $map;
 }
@@ -637,7 +671,7 @@ function abss_csrf_token() {
 </INLINE>
 </FILE>
 
-<FILE Name="/usr/local/emhttp/plugins/audiobookshelf.streams/include/exec.php" Mode="0644" SHA256="f51f6f75e436db491a6499f5bebcf9d22e33ddc05bf3f0e5045cb00b271b39d0">
+<FILE Name="/usr/local/emhttp/plugins/audiobookshelf.streams/include/exec.php" Mode="0644" SHA256="f2638f5f3bb6ed70cdde25b310fb3d8378fdcce590ff41b54ee24a89ad25da6f">
 <INLINE>
 <![CDATA[
 <?php
@@ -702,11 +736,17 @@ switch ($action) {
         $id = $_GET['id'] ?? '';
         if (!preg_match('/^[A-Za-z0-9_-]{1,64}$/', $id)) { http_response_code(400); exit; }
         $r = abss_api('GET', '/api/items/' . $id . '/cover?width=160&format=webp');
-        if ($r['error'] !== '' || $r['code'] !== 200 || stripos($r['type'], 'image/') !== 0) {
+        // Raster images only. Anything else (notably image/svg+xml, which can
+        // carry script) is refused so a response from the Audiobookshelf
+        // server can never render as active content on the Unraid origin.
+        if ($r['error'] !== '' || $r['code'] !== 200
+            || !preg_match('#^image/(png|jpeg|webp|gif|avif)\s*(;|$)#i', $r['type'])) {
             http_response_code(404);
             exit;
         }
         header('Content-Type: ' . $r['type']);
+        header('X-Content-Type-Options: nosniff');
+        header("Content-Security-Policy: default-src 'none'; sandbox");
         header('Cache-Control: private, max-age=600');
         echo $r['body'];
         exit;
@@ -722,6 +762,12 @@ switch ($action) {
         // An empty URL is allowed on save (lets the user clear the config);
         // anything non-empty must be a valid http(s) URL.
         if ($url !== '' && ($err = abss_validate_url($url))) abss_json(['ok' => false, 'error' => $err]);
+        // Same rule on save: a saved token must not silently follow a new URL.
+        $newToken = trim((string)($_POST['ABS_TOKEN'] ?? ''));
+        if ($url !== '' && $newToken === '' && abss_token() !== '' && abss_url_changed($url)
+            && ($_POST['CLEAR_TOKEN'] ?? '') !== 'yes') {
+            abss_json(['ok' => false, 'error' => 'The server URL changed - enter the API token again (or tick "Remove saved token").']);
+        }
         $yn = function ($k) { return (($_POST[$k] ?? '') === 'yes') ? 'yes' : 'no'; };
         $refresh = (int)($_POST['REFRESH_SECONDS'] ?? 10);
         $refresh = min(300, max(3, $refresh));
@@ -755,7 +801,12 @@ switch ($action) {
         $url = abss_normalize_url((string)($_POST['ABS_URL'] ?? ''));
         if ($err = abss_validate_url($url)) abss_json(['ok' => false, 'error' => $err]);
         $token = trim((string)($_POST['ABS_TOKEN'] ?? ''));
-        if ($token === '') $token = abss_token();
+        if ($token === '') {
+            // Never send the saved token to a different server than the one
+            // it was saved for - ask for it again.
+            if (abss_url_changed($url)) abss_json(['ok' => false, 'error' => 'The server URL changed - enter the API token again before testing.']);
+            $token = abss_token();
+        }
         $r = abss_api('GET', '/api/users/online', [
             'url' => $url, 'token' => $token, 'insecure' => (($_POST['INSECURE_TLS'] ?? '') === 'yes'),
         ]);
@@ -780,7 +831,7 @@ switch ($action) {
 echo ""
 echo "-----------------------------------------------------------"
 echo " audiobookshelf.streams has been installed."
-echo " Version: 2026.11.19c"
+echo " Version: 2026.12.04"
 echo ""
 echo " Add your server URL and admin API token under"
 echo " Settings > Utilities > Audiobookshelf Streams."
@@ -796,7 +847,7 @@ echo ""
 <![CDATA[
 rm -rf /usr/local/emhttp/plugins/audiobookshelf.streams
 rm -rf /boot/config/plugins/audiobookshelf.streams
-rm -f /tmp/audiobookshelf.streams.users.json
+rm -rf /tmp/audiobookshelf.streams
 ]]>
 </INLINE>
 </FILE>

@@ -3,7 +3,7 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "audiobookshelf.streams">
 <!ENTITY author    "Hunter Clipper">
-<!ENTITY version   "2026.11.19c">
+<!ENTITY version   "2026.12.04">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/Hunter-Clipper/audiobookshelf-streams/main/audiobookshelf.streams.plg">
 ]>
 
@@ -11,6 +11,14 @@
 
 <CHANGES>
 <![CDATA[
+###2026.12.04
+- Hardening from the Community Applications review: the user-name cache
+  now lives in a root-only directory (no more fixed, predictable file in
+  /tmp that a symlink could redirect); the cover proxy only passes through
+  raster images (no SVG) with nosniff; and the saved API token is no longer
+  sent to a different server URL - changing the URL requires entering the
+  token again, both when testing and when saving.
+
 ###2026.11.19c
 - Removed the stop-session button. It called an Audiobookshelf endpoint
   that closes the session on the server but cannot stop the player, and
@@ -48,7 +56,7 @@ Unraid Dashboard.
 echo ""
 echo "-----------------------------------------------------------"
 echo " audiobookshelf.streams has been installed."
-echo " Version: 2026.11.19c"
+echo " Version: 2026.12.04"
 echo ""
 echo " Add your server URL and admin API token under"
 echo " Settings > Utilities > Audiobookshelf Streams."
@@ -64,7 +72,7 @@ echo ""
 <![CDATA[
 rm -rf /usr/local/emhttp/plugins/audiobookshelf.streams
 rm -rf /boot/config/plugins/audiobookshelf.streams
-rm -f /tmp/audiobookshelf.streams.users.json
+rm -rf /tmp/audiobookshelf.streams
 ]]>
 </INLINE>
 </FILE>

@@ -10,7 +10,8 @@ const ABSS_PLUGIN   = 'audiobookshelf.streams';
 const ABSS_CFG_DIR  = '/boot/config/plugins/audiobookshelf.streams';
 const ABSS_CFG      = ABSS_CFG_DIR . '/settings.cfg';
 const ABSS_TOKEN    = ABSS_CFG_DIR . '/token';
-const ABSS_USERS_CACHE = '/tmp/audiobookshelf.streams.users.json';
+const ABSS_CACHE_DIR = '/tmp/audiobookshelf.streams';
+const ABSS_USERS_CACHE = ABSS_CACHE_DIR . '/users.json';
 
 function abss_log($message) {
     openlog(ABSS_PLUGIN, LOG_PID, LOG_USER);
@@ -56,6 +57,12 @@ function abss_validate_url($url) {
 
 function abss_normalize_url($url) {
     return rtrim(trim($url), '/');
+}
+
+// True if $url differs from the saved server URL while a token is saved for it.
+function abss_url_changed($url) {
+    $saved = abss_normalize_url(abss_settings()['ABS_URL']);
+    return $saved !== '' && abss_token() !== '' && strcasecmp($saved, abss_normalize_url($url)) !== 0;
 }
 
 function abss_save_settings(array $s) {
@@ -135,12 +142,24 @@ function abss_http_error_message($code) {
     return 'Audiobookshelf returned HTTP ' . $code . '.';
 }
 
+/* The cache lives in a directory of its own. Creates it if missing, and
+ * returns true only if it is a real directory (not a symlink) owned by root
+ * that no other user can write to.
+ */
+function abss_cache_dir_ok() {
+    if (!file_exists(ABSS_CACHE_DIR) && !is_link(ABSS_CACHE_DIR)) @mkdir(ABSS_CACHE_DIR, 0700);
+    clearstatcache();
+    $st = @lstat(ABSS_CACHE_DIR);
+    return $st !== false && ($st['mode'] & 0170000) === 0040000 && $st['uid'] === 0 && ($st['mode'] & 0077) === 0;
+}
+
 /* userId => username map. /api/users is admin-only and not needed on every
  * poll, so it is cached briefly. Only consulted for a session whose user is
  * not in the online list (e.g. a backgrounded mobile app still syncing).
  */
 function abss_username_map($force = false) {
-    if (!$force && is_readable(ABSS_USERS_CACHE) && (time() - filemtime(ABSS_USERS_CACHE)) < 300) {
+    $cacheOk = abss_cache_dir_ok();
+    if (!$force && $cacheOk && is_readable(ABSS_USERS_CACHE) && (time() - filemtime(ABSS_USERS_CACHE)) < 300) {
         $c = json_decode((string)@file_get_contents(ABSS_USERS_CACHE), true);
         if (is_array($c)) return $c;
     }
@@ -151,7 +170,14 @@ function abss_username_map($force = false) {
         foreach (($j['users'] ?? []) as $u) {
             if (isset($u['id'], $u['username'])) $map[$u['id']] = $u['username'];
         }
-        @file_put_contents(ABSS_USERS_CACHE, json_encode($map), LOCK_EX);
+        // Write a new file and rename it into place, so an existing entry
+        // (or a symlink) at the cache path is replaced, never followed.
+        if ($cacheOk) {
+            $tmp = @tempnam(ABSS_CACHE_DIR, 'users.');
+            if ($tmp !== false) {
+                if (dirname($tmp) !== ABSS_CACHE_DIR || @file_put_contents($tmp, json_encode($map)) === false || !@rename($tmp, ABSS_USERS_CACHE)) @unlink($tmp);
+            }
+        }
     }
     return $map;
 }

@@ -60,11 +60,17 @@ switch ($action) {
         $id = $_GET['id'] ?? '';
         if (!preg_match('/^[A-Za-z0-9_-]{1,64}$/', $id)) { http_response_code(400); exit; }
         $r = abss_api('GET', '/api/items/' . $id . '/cover?width=160&format=webp');
-        if ($r['error'] !== '' || $r['code'] !== 200 || stripos($r['type'], 'image/') !== 0) {
+        // Raster images only. Anything else (notably image/svg+xml, which can
+        // carry script) is refused so a response from the Audiobookshelf
+        // server can never render as active content on the Unraid origin.
+        if ($r['error'] !== '' || $r['code'] !== 200
+            || !preg_match('#^image/(png|jpeg|webp|gif|avif)\s*(;|$)#i', $r['type'])) {
             http_response_code(404);
             exit;
         }
         header('Content-Type: ' . $r['type']);
+        header('X-Content-Type-Options: nosniff');
+        header("Content-Security-Policy: default-src 'none'; sandbox");
         header('Cache-Control: private, max-age=600');
         echo $r['body'];
         exit;
@@ -80,6 +86,12 @@ switch ($action) {
         // An empty URL is allowed on save (lets the user clear the config);
         // anything non-empty must be a valid http(s) URL.
         if ($url !== '' && ($err = abss_validate_url($url))) abss_json(['ok' => false, 'error' => $err]);
+        // Same rule on save: a saved token must not silently follow a new URL.
+        $newToken = trim((string)($_POST['ABS_TOKEN'] ?? ''));
+        if ($url !== '' && $newToken === '' && abss_token() !== '' && abss_url_changed($url)
+            && ($_POST['CLEAR_TOKEN'] ?? '') !== 'yes') {
+            abss_json(['ok' => false, 'error' => 'The server URL changed - enter the API token again (or tick "Remove saved token").']);
+        }
         $yn = function ($k) { return (($_POST[$k] ?? '') === 'yes') ? 'yes' : 'no'; };
         $refresh = (int)($_POST['REFRESH_SECONDS'] ?? 10);
         $refresh = min(300, max(3, $refresh));
@@ -113,7 +125,12 @@ switch ($action) {
         $url = abss_normalize_url((string)($_POST['ABS_URL'] ?? ''));
         if ($err = abss_validate_url($url)) abss_json(['ok' => false, 'error' => $err]);
         $token = trim((string)($_POST['ABS_TOKEN'] ?? ''));
-        if ($token === '') $token = abss_token();
+        if ($token === '') {
+            // Never send the saved token to a different server than the one
+            // it was saved for - ask for it again.
+            if (abss_url_changed($url)) abss_json(['ok' => false, 'error' => 'The server URL changed - enter the API token again before testing.']);
+            $token = abss_token();
+        }
         $r = abss_api('GET', '/api/users/online', [
             'url' => $url, 'token' => $token, 'insecure' => (($_POST['INSECURE_TLS'] ?? '') === 'yes'),
         ]);
