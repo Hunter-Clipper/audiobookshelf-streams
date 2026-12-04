@@ -14,7 +14,9 @@ The tile refreshes automatically (default every 10 s) and pauses polling while t
 
 ## Install
 
-In Unraid: **Plugins → Install Plugin**, paste:
+**From Community Apps (recommended):** open the **Apps** tab in Unraid, search for **Audiobookshelf Streams** and click **Install**.
+
+**Manually:** in Unraid, go to **Plugins → Install Plugin** and paste:
 
 ```
 https://raw.githubusercontent.com/Hunter-Clipper/audiobookshelf-streams/main/audiobookshelf.streams.plg
