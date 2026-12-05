@@ -12,6 +12,20 @@ For each user you see:
 
 The tile refreshes automatically (default every 10 s) and pauses polling while the browser tab is hidden.
 
+## Screenshots
+
+Dashboard tile with an active listener:
+
+![Dashboard tile showing an active listening session](screenshots/dashboard-listening.png)
+
+Dashboard tile when nobody is connected:
+
+![Dashboard tile with no active sessions](screenshots/dashboard-idle.png)
+
+Settings page (**Settings → Utilities → Audiobookshelf Streams**):
+
+![Audiobookshelf Streams settings page](screenshots/settings.png)
+
 ## Install
 
 **From Community Apps (recommended):** open the **Apps** tab in Unraid, search for **Audiobookshelf Streams** and click **Install**.
